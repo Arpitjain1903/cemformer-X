@@ -72,8 +72,8 @@ class Config:
     ALPHA_RANGE = (0.0, 1.0)  # 0 = cost-optimized, 1 = CO2-optimized
     
     # Output
-    OUTPUT_DIR = '/mnt/project'
-    EMISSION_FACTORS_FILE = '/mnt/project/emission_factors.yaml'
+    OUTPUT_DIR = r'D:\arpit\cemformer\data\trajectories'
+    EMISSION_FACTORS_FILE = r'D:\arpit\cemformer\data\emission_factors.yaml'
     
     # Random seed for reproducibility
     RANDOM_SEED = 42
@@ -364,16 +364,32 @@ class ExpertTrajectoryBuilder:
         """Convert to pandas DataFrame."""
         return pd.DataFrame(self.trajectories)
     
+    # ...existing code...
+    
     def save_csv(self, output_path=None):
-        """Save trajectories to CSV."""
+        """Save trajectories to CSV (ensure parent directory exists)."""
+        from pathlib import Path
+
         if output_path is None:
-            output_path = os.path.join(self.config.OUTPUT_DIR, 'factory_trajectories.csv')
-        
+            output_path = self.config.OUTPUT_DIR
+
+        p = Path(output_path)
+        # if a directory path was provided, use default filename inside it
+        if p.exists() and p.is_dir():
+            p = p / 'factory_trajectories.csv'
+        else:
+            # if it looks like a directory (no suffix) treat as dir
+            if p.suffix == '':
+                p = p / 'factory_trajectories.csv'
+
+        p.parent.mkdir(parents=True, exist_ok=True)
+
         df = self.to_dataframe()
-        df.to_csv(output_path, index=False)
-        print(f"✓ Saved {len(df):,} records to {output_path}")
-        
+        df.to_csv(str(p), index=False)
+        print(f"✓ Saved {len(df):,} records to {p}")
+
         return df
+# ...existing code...
 
 
 # ============================================================================
@@ -431,9 +447,10 @@ def validate_trajectories(df, config=Config):
 # SECTION 7: TRAIN/VAL/TEST SPLIT
 # ============================================================================
 
+# ...existing code...
 def split_and_save_trajectories(df, train_ratio=0.70, val_ratio=0.15, test_ratio=0.15,
                                 output_dir='D:\\arpit\\cemformer\\data\\trajectories', random_state=42):
-    """Split into train/val/test a'nd save."""
+    """Split into train/val/test and save."""
     
     assert abs(train_ratio + val_ratio + test_ratio - 1.0) < 0.01, "Ratios must sum to 1.0"
     
@@ -472,6 +489,7 @@ def split_and_save_trajectories(df, train_ratio=0.70, val_ratio=0.15, test_ratio
     print(f"{'='*80}\n")
     
     return {'train': df_train, 'val': df_val, 'test': df_test}
+# ...existing code...
 
 
 # ============================================================================
