@@ -1,0 +1,15 @@
+# CemFormer-X Carbon Emission Factors (2026 India Standards)
+# Reference: NITI Aayog Decarbonisation Roadmap & WBCSD Scope 3
+
+kiln_process:
+  clinker_factor: 0.507        # Tier 1 IPCC: tCO2 per tonne of Clinker
+  process_calcination: 0.63    # tCO2 per tonne of cement (avg Indian intensity)
+  coal_emission_rate: 2.42     # tCO2 per tonne of Indian Bituminous Coal
+
+logistics_scope_3:
+  diesel_truck_ef: 2.68        # kg CO2 per Liter of Diesel
+  truck_fuel_efficiency: 0.35  # Liters per km (Avg for 15-18 tonne Indian HDVs)
+  ton_km_intensity: 0.052      # kg CO2 per tonne-km (Indian road freight avg)
+
+electricity_grid:
+  india_grid_ef: 0.82          # kg CO2 per kWh (National Grid Average 2026)
