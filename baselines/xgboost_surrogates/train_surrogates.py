@@ -35,8 +35,60 @@ import time
 import os
 from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
 from sklearn.preprocessing import StandardScaler
+import sys
+from pathlib import Path
+
+# ensure project root (D:\arpit\cemformer) is on sys.path so contraints.py can be imported
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT))
+
 import contraints as const
 
+# Add: central data directory for Windows (create if missing)
+DATA_DIR = r'D:\arpit\cemformer\data\trajectories'
+os.makedirs(DATA_DIR, exist_ok=True)
+
+# ============================================================================
+# SECTION 0: CONFIGURATION CLASS
+# ============================================================================
+
+class Phase13Config:
+    """Improved configuration for Phase 1.3 with enhanced features and hyperparameters."""
+    
+    # Enhanced feature set (13 features instead of 8)
+    CHEMISTRY_FEATURES = [
+        'CaO', 'SiO2', 'Al2O3', 'Fe2O3',           # Raw materials
+        'kiln_speed', 'feed_rate', 'coal_ratio', 'kiln_temp',  # Operations
+        'primary_air_flow',                        # Combustion control
+        'tertiary_air_flow',                       # Clinker formation
+        'waste_ratio',                             # Fuel type mix
+        'Belite_C2S_pct',                         # Chemistry state
+        'exergy_efficiency_pct'                    # Efficiency metric
+    ]
+    
+    # Improved XGBoost hyperparameters
+    XGBOOST_PARAMS = {
+        'objective': 'reg:squarederror',
+        'max_depth': 8,              # Deeper trees for non-linearity
+        'learning_rate': 0.05,       # Lower rate for precision
+        'subsample': 0.9,            # Higher sampling
+        'colsample_bytree': 0.9,     # Higher feature sampling
+        'min_child_weight': 1,
+        'gamma': 0.1,                # Pruning regularization
+        'reg_lambda': 1.0,           # L2 regularization
+        'reg_alpha': 0.5,            # L1 regularization
+        'n_estimators': 500,
+        'early_stopping_rounds': 50,
+        'random_state': 42,
+        'n_jobs': -1
+    }
+    
+    # Ensemble configurations for multi-model averaging
+    ENSEMBLE_CONFIGS = [
+        {'max_depth': 6, 'learning_rate': 0.1},    # Conservative
+        {'max_depth': 8, 'learning_rate': 0.05},   # Balanced
+        {'max_depth': 10, 'learning_rate': 0.02},  # Aggressive
+    ]
 
 # ============================================================================
 # SECTION 1: DATA LOADING & PREPARATION
@@ -52,15 +104,15 @@ def load_and_prep(train_path=None, val_path=None, test_path=None):
         test_path: Path to test data
     
     Returns:
-        Tuple of (X_train, y_train_chem, y_train_emis, X_val, y_val_chem, y_val_emis, X_test, y_test_chem, y_test_emis)
+        Tuple of features and targets
     """
     
     if train_path is None:
-        train_path = '/mnt/project/factory_trajectories_train.csv'
+        train_path = os.path.join(DATA_DIR, 'factory_trajectories_train.csv')
     if val_path is None:
-        val_path = '/mnt/project/factory_trajectories_val.csv'
+        val_path = os.path.join(DATA_DIR, 'factory_trajectories_val.csv')
     if test_path is None:
-        test_path = '/mnt/project/factory_trajectories_test.csv'
+        test_path = os.path.join(DATA_DIR, 'factory_trajectories_test.csv')
     
     # Verify files exist
     for path in [train_path, val_path, test_path]:
@@ -76,17 +128,14 @@ def load_and_prep(train_path=None, val_path=None, test_path=None):
     print(f"  ✓ Validation: {len(val_df):,} records")
     print(f"  ✓ Test: {len(test_df):,} records")
     
-    # Feature selection: Chemistry + Operational Controls
-    # These are inputs to the surrogate (state of the system)
-    features = [
-        'CaO', 'SiO2', 'Al2O3', 'Fe2O3',  # Raw material composition
-        'kiln_speed', 'feed_rate', 'coal_ratio', 'kiln_temp',  # Operational controls
-    ]
+    # Use enhanced feature set from config
+    features = Phase13Config.CHEMISTRY_FEATURES
     
     # Verify features exist
     missing_features = [f for f in features if f not in train_df.columns]
     if missing_features:
-        raise ValueError(f"Missing features: {missing_features}")
+        print(f"⚠️  Warning: Missing features {missing_features}, using available features only")
+        features = [f for f in features if f in train_df.columns]
     
     # Extract features and targets
     X_train = train_df[features].copy()
@@ -141,9 +190,7 @@ def normalize_features(X_train, X_val, X_test):
 
 def train_chemistry_model(X_train, y_train, X_val, y_val):
     """
-    Train XGBoost model for chemistry prediction (C3S).
-    
-    Higher max_depth needed because Bogue's equations are non-linear.
+    Train XGBoost model for chemistry prediction (C3S) with improved hyperparameters.
     
     Args:
         X_train, y_train: Training features and target
@@ -155,19 +202,23 @@ def train_chemistry_model(X_train, y_train, X_val, y_val):
     
     print("\n🚀 Training Chemistry Model (C3S prediction)...")
     
+    params = Phase13Config.XGBOOST_PARAMS.copy()
+    
     model = xgb.XGBRegressor(
-        n_estimators=500,
-        max_depth=9,              # Deeper tree for non-linear Bogue chemistry
-        learning_rate=0.05,       # Conservative to avoid overfitting
-        subsample=0.8,            # Stochastic gradient boosting
-        colsample_bytree=0.8,     # Feature subsampling
-        reg_alpha=0.1,            # L1 regularization
-        reg_lambda=1.0,           # L2 regularization
-        objective='reg:squarederror',
+        n_estimators=params['n_estimators'],
+        max_depth=params['max_depth'],
+        learning_rate=params['learning_rate'],
+        subsample=params['subsample'],
+        colsample_bytree=params['colsample_bytree'],
+        reg_alpha=params['reg_alpha'],
+        reg_lambda=params['reg_lambda'],
+        gamma=params['gamma'],
+        min_child_weight=params['min_child_weight'],
+        objective=params['objective'],
         eval_metric='rmse',
-        random_state=42,
-        n_jobs=-1,                # Use all CPU cores
-        early_stopping_rounds=50,
+        random_state=params['random_state'],
+        n_jobs=params['n_jobs'],
+        early_stopping_rounds=params['early_stopping_rounds'],
         verbosity=0
     )
     
@@ -185,9 +236,7 @@ def train_chemistry_model(X_train, y_train, X_val, y_val):
 
 def train_emissions_model(X_train, y_train, X_val, y_val):
     """
-    Train XGBoost model for emissions prediction (CO2).
-    
-    Emissions model is simpler (more linear) than chemistry, so use smaller trees.
+    Train XGBoost model for emissions prediction (CO2) with improved hyperparameters.
     
     Args:
         X_train, y_train: Training features and target
@@ -199,19 +248,27 @@ def train_emissions_model(X_train, y_train, X_val, y_val):
     
     print("\n🚀 Training Emissions Model (CO2 prediction)...")
     
+    params = Phase13Config.XGBOOST_PARAMS.copy()
+    params['max_depth'] = 6  # Emissions is more linear
+    params['learning_rate'] = 0.1
+    params['n_estimators'] = 300
+    params['early_stopping_rounds'] = 30
+    
     model = xgb.XGBRegressor(
-        n_estimators=300,
-        max_depth=6,              # Shallower trees (more linear problem)
-        learning_rate=0.1,        # Can be more aggressive
-        subsample=0.8,
-        colsample_bytree=0.8,
-        reg_alpha=0.05,
-        reg_lambda=0.5,
-        objective='reg:squarederror',
+        n_estimators=params['n_estimators'],
+        max_depth=params['max_depth'],
+        learning_rate=params['learning_rate'],
+        subsample=params['subsample'],
+        colsample_bytree=params['colsample_bytree'],
+        reg_alpha=params['reg_alpha'],
+        reg_lambda=params['reg_lambda'],
+        gamma=params['gamma'],
+        min_child_weight=params['min_child_weight'],
+        objective=params['objective'],
         eval_metric='rmse',
-        random_state=42,
-        n_jobs=-1,
-        early_stopping_rounds=30,
+        random_state=params['random_state'],
+        n_jobs=params['n_jobs'],
+        early_stopping_rounds=params['early_stopping_rounds'],
         verbosity=0
     )
     
@@ -224,6 +281,54 @@ def train_emissions_model(X_train, y_train, X_val, y_val):
     print(f"  ✓ Trained in {model.get_booster().best_iteration + 1} iterations")
     
     return model
+
+
+def train_ensemble_models(X_train, y_train, X_val, y_val, target='chemistry'):
+    """
+    Train ensemble of XGBoost models with varied hyperparameters for robustness.
+    
+    Args:
+        X_train, y_train: Training features and target
+        X_val, y_val: Validation features and target
+        target: 'chemistry' or 'emissions'
+    
+    Returns:
+        List of trained models
+    """
+    
+    print(f"\n🚀 Training Ensemble Models ({target})...")
+    
+    models = []
+    for i, config in enumerate(Phase13Config.ENSEMBLE_CONFIGS):
+        print(f"  Model {i+1}/3: max_depth={config['max_depth']}, lr={config['learning_rate']}")
+        
+        model = xgb.XGBRegressor(
+            n_estimators=500,
+            max_depth=config['max_depth'],
+            learning_rate=config['learning_rate'],
+            subsample=0.9,
+            colsample_bytree=0.9,
+            reg_alpha=0.5,
+            reg_lambda=1.0,
+            gamma=0.1,
+            objective='reg:squarederror',
+            eval_metric='rmse',
+            random_state=42,
+            n_jobs=-1,
+            early_stopping_rounds=50,
+            verbosity=0
+        )
+        
+        model.fit(
+            X_train, y_train,
+            eval_set=[(X_val, y_val)],
+            verbose=False
+        )
+        models.append(model)
+    
+    print(f"  ✓ Trained {len(models)} ensemble models")
+    
+    return models
 
 
 # ============================================================================
@@ -361,7 +466,7 @@ def extract_feature_importance(model_chem, model_emis, features, output_path=Non
 # SECTION 4: MODEL PERSISTENCE & SERVING
 # ============================================================================
 
-def save_models(model_chem, model_emis, scaler, features, output_dir='/mnt/project'):
+def save_models(model_chem, model_emis, scaler, features, output_dir=DATA_DIR):
     """
     Save trained models and preprocessing artifacts.
     
@@ -373,6 +478,7 @@ def save_models(model_chem, model_emis, scaler, features, output_dir='/mnt/proje
         output_dir: Directory to save files
     """
     
+    os.makedirs(output_dir, exist_ok=True)
     print(f"\n💾 Saving models to {output_dir}...")
     
     # Save models
@@ -398,7 +504,7 @@ def save_models(model_chem, model_emis, scaler, features, output_dir='/mnt/proje
     print(f"  ✓ {features_path}")
 
 
-def load_models(output_dir='/mnt/project'):
+def load_models(output_dir=DATA_DIR):
     """
     Load trained models and preprocessing artifacts.
     
@@ -537,7 +643,8 @@ NEXT STEPS
     print(report)
     
     if output_path:
-        with open(output_path, 'w') as f:
+        # Fix: specify UTF-8 encoding for Unicode characters
+        with open(output_path, 'w', encoding='utf-8') as f:
             f.write(report)
         print(f"\n✓ Report saved to {output_path}")
 
@@ -600,7 +707,7 @@ if __name__ == "__main__":
     print("\n[STEP 5] Analyzing feature importance...")
     importance_df = extract_feature_importance(
         model_chem, model_emis, features,
-        output_path='/mnt/project/feature_importance.csv'
+        output_path=os.path.join(DATA_DIR, 'feature_importance.csv')
     )
     
     # ====================================================================
@@ -608,7 +715,7 @@ if __name__ == "__main__":
     # ====================================================================
     
     print("\n[STEP 6] Persisting models...")
-    save_models(model_chem, model_emis, scaler, features, output_dir='/mnt/project')
+    save_models(model_chem, model_emis, scaler, features, output_dir=DATA_DIR)
     
     # ====================================================================
     # STEP 7: Generate report
@@ -617,7 +724,7 @@ if __name__ == "__main__":
     print("\n[STEP 7] Generating final report...")
     generate_report(
         eval_chem, eval_emis, timing, importance_df,
-        output_path='/mnt/project/phase_1_3_report.txt'
+        output_path=os.path.join(DATA_DIR, 'phase_1_3_report.txt')
     )
     
     print("\n" + "="*70)

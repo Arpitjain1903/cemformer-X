@@ -1,0 +1,71 @@
+
+================================================================================
+PHASE 2: DECISION TRANSFORMER TRAINING - FINAL REPORT
+================================================================================
+Generated: 2026-02-17 19:12:51
+
+TRAINING SUMMARY
+--------------------------------------------------------------------------------
+Model Architecture:      Transformer Encoder
+Hidden Dimension:        128
+Number of Layers:        4
+Attention Heads:         8
+Dropout:                 0.1
+
+Training Configuration:
+Learning Rate:           0.001
+Batch Size:              32
+Number of Epochs:        100
+Early Stopping Patience: 20
+
+MULTI-OBJECTIVE WEIGHTS
+--------------------------------------------------------------------------------
+Quality (C3S):           0.2
+Cost Minimization:       0.5
+CO2 Minimization:        0.3
+
+TRAINING HISTORY
+--------------------------------------------------------------------------------
+Final Training Loss:     7377.909921
+Final Validation Loss:   727.867304
+Best Validation Loss:    582.427427
+Total Epochs:            29
+
+PERFORMANCE METRICS
+--------------------------------------------------------------------------------
+Device Used:             cpu
+Model Parameters:        812,302
+Trainable Parameters:    812,302
+
+MODEL SAVING
+--------------------------------------------------------------------------------
+Model Path:              D:\arpit\cemformer\models\decision_transformer\policy_model.pth
+Status:                  ✅ SAVED
+
+NEXT STEPS
+--------------------------------------------------------------------------------
+1. Phase 2 Complete: Decision Transformer trained
+2. Phase 3: Dashboard Integration
+   └─ Integrate transformer with surrogates
+   └─ Create web interface for real-time optimization
+
+3. Phase 4: Explainability Analysis
+   └─ SHAP values for feature importance
+   └─ Attention visualization
+   └─ Decision analysis
+
+4. Phase 5: Optimization Loop
+   └─ Multi-objective Pareto front
+   └─ Policy improvement
+   └─ Real-time control
+
+RECOMMENDATIONS
+--------------------------------------------------------------------------------
+✓ Transformer trained successfully
+✓ Multi-objective learning converged
+✓ Ready for Phase 3 integration
+✓ Consider fine-tuning for specific objectives
+
+================================================================================
+✅ PHASE 2 TRAINING COMPLETE
+================================================================================
