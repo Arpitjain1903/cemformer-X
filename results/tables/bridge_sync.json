@@ -1,0 +1,81 @@
+{
+  "timestamp": "2026-02-21T17:38:25.377142",
+  "bridge_metrics": {
+    "last_sync": "2026-02-21 17:38:24.371975",
+    "sync_frequency": 60,
+    "data_freshness": 0,
+    "synchronization_status": "ACTIVE"
+  },
+  "manufacturing_state": {
+    "kiln_speed": 4.800000000000001,
+    "kiln_temp": 1450,
+    "feed_rate": 155,
+    "coal_ratio": 0.18,
+    "co2_per_ton": 500,
+    "c3s_content": 63,
+    "production_capacity": 150,
+    "daily_production": 3720
+  },
+  "logistics_state": {
+    "total_trucks": 25,
+    "total_capacity": 779,
+    "pending_orders": 180,
+    "total_demand": 3720,
+    "avg_distance": 182.5,
+    "total_fuel": 5840,
+    "on_time_rate": 0.983
+  },
+  "sync_history_count": 3,
+  "optimization_results": {
+    "timestamp": "2026-02-21 17:38:24.371975",
+    "production": {
+      "timestamp": "2026-02-21T17:38:24.368577",
+      "source": "MANUFACTURING",
+      "type": "PRODUCTION_STATUS",
+      "daily_production_tons": 3720,
+      "production_rate_tons_per_hour": 150,
+      "kiln_speed_rpm": 4.6000000000000005,
+      "kiln_temp_celsius": 1450,
+      "feed_rate_tph": 155,
+      "c3s_content_percent": 63,
+      "quality_compliance_percent": 98,
+      "cement_strength_mpa": 45,
+      "co2_per_ton_kg": 500,
+      "daily_co2_kg": 1860000,
+      "production_forecast_24h": 3420.0,
+      "production_forecast_7d": 23940.0,
+      "kiln_operational": true,
+      "maintenance_needed": false,
+      "alerts": []
+    },
+    "demand": {
+      "timestamp": "2026-02-21T17:38:24.369955",
+      "source": "LOGISTICS",
+      "type": "DEMAND_FEEDBACK",
+      "pending_orders": 180,
+      "total_demand_tons": 3720,
+      "urgent_orders_count": 39,
+      "scheduled_orders_count": 19,
+      "on_time_delivery_percent": 98.3,
+      "avg_delivery_time_hours": 4.5,
+      "backlog_tons": 1220,
+      "max_daily_delivery": 2500,
+      "min_batch_size_tons": 20,
+      "customer_lead_time_hours": 24,
+      "quality_compliance_feedback": "EXCELLENT",
+      "strength_feedback": "+7% BETTER than target",
+      "customer_satisfaction": "HIGH",
+      "demand_forecast_7d": 25519.2,
+      "peak_demand_day": "Wednesday",
+      "low_demand_day": "Sunday",
+      "fleet_utilization_percent": 71.9,
+      "alerts": []
+    },
+    "optimization": {
+      "total_co2": 1873490.4,
+      "total_cost": 125010.0,
+      "recommended_alpha": 0.5,
+      "status": "OPTIMIZED"
+    }
+  }
+}
