@@ -1,0 +1,6 @@
+{
+  "formula": "CO\u2082 = fuel \u00d7 2.31",
+  "co2_factor": 2.31,
+  "r2": 1.0,
+  "mae": 0.0
+}

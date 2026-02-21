@@ -1,0 +1,11 @@
+{
+  "assignments": 25,
+  "unassigned_orders": 155,
+  "total_distance_km": 0.0,
+  "total_fuel_litres": 0.0,
+  "total_time_hours": 0.0,
+  "assignment_cost": 0.0,
+  "avg_distance_per_order": 0.0,
+  "empty_mileage_pct": 30.265853892362394,
+  "truck_utilization_pct": 69.73423557167901
+}

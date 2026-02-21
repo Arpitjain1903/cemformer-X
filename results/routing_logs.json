@@ -1,0 +1,182 @@
+[
+  {
+    "start": 5,
+    "goal": 21,
+    "dijkstra_distance": 147.8010324860606,
+    "astar_distance": 152.5629735458492,
+    "refined_distance": 147.8010324860606,
+    "improvement_pct": 0.0,
+    "final_path_length": 4
+  },
+  {
+    "start": 11,
+    "goal": 37,
+    "dijkstra_distance": 126.00467191471515,
+    "astar_distance": 126.00467191471515,
+    "refined_distance": 126.00467191471515,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 2,
+    "goal": 24,
+    "dijkstra_distance": 221.44322349515264,
+    "astar_distance": 222.585632468753,
+    "refined_distance": 221.44322349515264,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 43,
+    "goal": 3,
+    "dijkstra_distance": 204.55606978070398,
+    "astar_distance": 204.55606978070398,
+    "refined_distance": 204.55606978070398,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 23,
+    "goal": 11,
+    "dijkstra_distance": 186.32091081353747,
+    "astar_distance": 186.32091081353747,
+    "refined_distance": 186.32091081353747,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 3,
+    "goal": 22,
+    "dijkstra_distance": 173.2519039804648,
+    "astar_distance": 278.11641602315325,
+    "refined_distance": 173.2519039804648,
+    "improvement_pct": 0.0,
+    "final_path_length": 4
+  },
+  {
+    "start": 29,
+    "goal": 25,
+    "dijkstra_distance": 179.43102169140053,
+    "astar_distance": 179.43102169140053,
+    "refined_distance": 179.43102169140053,
+    "improvement_pct": 0.0,
+    "final_path_length": 2
+  },
+  {
+    "start": 4,
+    "goal": 27,
+    "dijkstra_distance": 181.91955869039683,
+    "astar_distance": 181.91955869039683,
+    "refined_distance": 181.91955869039683,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 18,
+    "goal": 42,
+    "dijkstra_distance": 200.0570874955799,
+    "astar_distance": 200.0570874955799,
+    "refined_distance": 200.0570874955799,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 46,
+    "goal": 9,
+    "dijkstra_distance": 118.16020931077237,
+    "astar_distance": 118.16020931077237,
+    "refined_distance": 118.16020931077237,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 25,
+    "goal": 13,
+    "dijkstra_distance": 150.16361758386063,
+    "astar_distance": 150.16361758386063,
+    "refined_distance": 150.16361758386063,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 49,
+    "goal": 22,
+    "dijkstra_distance": 117.9298785628244,
+    "astar_distance": 117.9298785628244,
+    "refined_distance": 117.9298785628244,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 21,
+    "goal": 49,
+    "dijkstra_distance": 171.7427927999529,
+    "astar_distance": 171.7427927999529,
+    "refined_distance": 171.7427927999529,
+    "improvement_pct": 0.0,
+    "final_path_length": 2
+  },
+  {
+    "start": 20,
+    "goal": 2,
+    "dijkstra_distance": 98.15160015990888,
+    "astar_distance": 98.15160015990888,
+    "refined_distance": 98.15160015990888,
+    "improvement_pct": 0.0,
+    "final_path_length": 2
+  },
+  {
+    "start": 30,
+    "goal": 32,
+    "dijkstra_distance": 152.51042402711533,
+    "astar_distance": 152.51042402711533,
+    "refined_distance": 152.51042402711533,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 8,
+    "goal": 15,
+    "dijkstra_distance": 148.20907731003595,
+    "astar_distance": 148.20907731003595,
+    "refined_distance": 148.20907731003595,
+    "improvement_pct": 0.0,
+    "final_path_length": 2
+  },
+  {
+    "start": 46,
+    "goal": 12,
+    "dijkstra_distance": 118.83769803054966,
+    "astar_distance": 118.83769803054966,
+    "refined_distance": 118.83769803054966,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 5,
+    "goal": 29,
+    "dijkstra_distance": 111.81800631229262,
+    "astar_distance": 192.9936185095841,
+    "refined_distance": 111.81800631229262,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  },
+  {
+    "start": 14,
+    "goal": 4,
+    "dijkstra_distance": 177.71846460160126,
+    "astar_distance": 177.71846460160126,
+    "refined_distance": 177.71846460160126,
+    "improvement_pct": 0.0,
+    "final_path_length": 2
+  },
+  {
+    "start": 48,
+    "goal": 18,
+    "dijkstra_distance": 175.51723637324972,
+    "astar_distance": 190.3647947652263,
+    "refined_distance": 175.51723637324972,
+    "improvement_pct": 0.0,
+    "final_path_length": 3
+  }
+]

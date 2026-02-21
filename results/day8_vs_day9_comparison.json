@@ -1,0 +1,26 @@
+{
+  "day8_baseline": {
+    "total_distance_km": 44518.46051995911,
+    "total_fuel_litres": 7123.454886898757,
+    "total_time_hours": 809.4265549083475,
+    "total_cost_usd": 12148.14586427851,
+    "avg_distance_per_order": 247.3247806664395,
+    "empty_mileage_pct": 35.0,
+    "delivery_success_rate": 0.95
+  },
+  "day9_hungarian_optimal": {
+    "assignments": 25,
+    "unassigned_orders": 155,
+    "total_distance_km": 0.0,
+    "total_fuel_litres": 0.0,
+    "total_time_hours": 0.0,
+    "assignment_cost": 0.0,
+    "avg_distance_per_order": 0.0,
+    "empty_mileage_pct": 30.265853892362394,
+    "truck_utilization_pct": 69.73423557167901
+  },
+  "improvement_potential": {
+    "distance_reduction_pct": 100.0,
+    "cost_reduction_pct": 100.0
+  }
+}

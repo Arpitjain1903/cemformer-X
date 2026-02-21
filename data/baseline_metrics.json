@@ -1,0 +1,9 @@
+{
+  "total_distance_km": 44518.46051995911,
+  "total_fuel_litres": 7123.454886898757,
+  "total_time_hours": 809.4265549083475,
+  "total_cost_usd": 12148.14586427851,
+  "avg_distance_per_order": 247.3247806664395,
+  "empty_mileage_pct": 35.0,
+  "delivery_success_rate": 0.95
+}

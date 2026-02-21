@@ -1,0 +1,8 @@
+{
+  "total_routes": 20,
+  "avg_dijkstra_dist": 158.0772242710088,
+  "avg_astar_dist": 168.41682590427607,
+  "avg_refined_dist": 158.0772242710088,
+  "avg_improvement_pct": 0.0,
+  "total_improvement_pct": 0.0
+}

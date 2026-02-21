@@ -1,0 +1,7 @@
+Metric,Mean,Std Dev,Min,Max
+Kiln Temperature (°C),1450.1,15.2,1400.0,1498.2
+Feed Rate (tph),199.9,28.9,150.0,250.0
+Coal Ratio,0.7521,0.0859,0.6001,0.9000
+C3S Quality (%),48.9,10.1,21.8,75.8
+CO₂ Emissions (kg),2071321,30968,2017313,2142924
+Reward Score,-0.27,0.25,-1.00,-0.00
