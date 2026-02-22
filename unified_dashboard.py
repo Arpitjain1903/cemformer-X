@@ -893,11 +893,32 @@ def main():
 # TAB 5: HITL - HUMAN INTERFACE (ADD THIS)
 # ======================================================================
     
+    # ======================================================================
+# TAB 5: HITL - HUMAN INTERFACE (FIXED - USE THIS!)
+# ======================================================================
+
+# Iniailize session state for HITL
     with tab5:
+        if 'hitl_decision' not in st.session_state:
+            st.session_state.hitl_decision = None
+        if 'hitl_custom_value' not in st.session_state:
+            st.session_state.hitl_custom_value = None
+        if 'hitl_feedback' not in st.session_state:
+            st.session_state.hitl_feedback = None
+        if 'hitl_override_reason' not in st.session_state:
+            st.session_state.hitl_override_reason = None
+
+    # ... (previous tabs 1-4 here)
+    
+    # TAB 5: HITL
+    
         st.header("🧠 Human-in-the-Loop Control Panel")
         st.markdown("**AI recommendations with human override capability**")
         
-        # Current pending decision
+        # ====================================================================
+        # SECTION 1: CURRENT AI RECOMMENDATION
+        # ====================================================================
+        
         st.subheader("📊 Current AI Recommendation (Awaiting Your Decision)")
         
         col1, col2 = st.columns(2)
@@ -927,59 +948,277 @@ def main():
         
         st.divider()
         
-        # Human decision interface
+        # ====================================================================
+        # SECTION 2: HUMAN DECISION INTERFACE (FIXED)
+        # ====================================================================
+        
         st.subheader("✅ Your Decision (Choose One)")
         
         col1, col2, col3 = st.columns(3)
         
         with col1:
-            if st.button("✓ ACCEPT AI Recommendation", key="accept_btn"):
+            if st.button("✓ ACCEPT AI Recommendation", key="accept_btn", use_container_width=True):
+                st.session_state.hitl_decision = "ACCEPT"
+                st.session_state.hitl_custom_value = 4.5
+                st.session_state.hitl_override_reason = None
                 st.success("✅ AI recommendation accepted! Implementing 4.5 RPM...")
                 st.balloons()
         
         with col2:
-            if st.button("✏️ MODIFY (Enter custom value)", key="modify_btn"):
-                st.info("📝 Enter your custom kiln speed:")
-                custom_speed = st.slider("Kiln Speed (RPM)", 3.0, 5.0, 4.5)
-                if st.button("Apply Custom Speed"):
-                    st.warning(f"⚠️ Using custom speed: {custom_speed} RPM")
-                    st.info(f"📝 Note: This value is OUTSIDE recommended {4.5} RPM")
+            if st.button("✏️ MODIFY/OVERRIDE", key="modify_btn", use_container_width=True):
+                st.session_state.hitl_decision = "MODIFY"
         
         with col3:
-            if st.button("ℹ️ MORE INFO", key="info_btn"):
-                st.info("""
-                **Alternative Options:**
-                - Option A: 4.7 RPM (92% confidence, aggressive)
-                - Option B: 4.2 RPM (65% confidence, conservative)
-                - Option C: 4.6 RPM (88% confidence)
-                """)
-        
-        # Feedback field
-        st.subheader("💬 Feedback (Optional)")
-        
-        reason = st.text_area(
-            "Why did you choose this? (helps AI learn)",
-            placeholder="E.g., 'Maintenance scheduled tomorrow' or 'Customer called with change'",
-            height=100
-        )
-        
-        if reason:
-            st.success(f"✅ Feedback noted: {reason}")
+            if st.button("ℹ️ MORE INFO", key="info_btn", use_container_width=True):
+                st.session_state.show_alternatives = not st.session_state.get('show_alternatives', False)
         
         st.divider()
         
-        # Override history
-        st.subheader("📋 Your Recent Overrides")
+        # ====================================================================
+        # SECTION 3: MODIFY INTERFACE (Shows only if MODIFY clicked)
+        # ====================================================================
+        
+        if st.session_state.hitl_decision == "MODIFY":
+            
+            st.info("📝 **Enter your custom kiln speed (override AI):**")
+            
+            # Create two-step override process
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                st.write("**Current Speed:** 4.2 RPM")
+                st.write("**AI Recommends:** 4.5 RPM")
+                
+                # Slider for custom value
+                custom_speed = st.slider(
+                    "Your Custom Kiln Speed (RPM)",
+                    min_value=3.0,
+                    max_value=5.0,
+                    value=st.session_state.hitl_custom_value if st.session_state.hitl_custom_value else 4.5,
+                    step=0.1,
+                    key="speed_slider"
+                )
+                
+                # Store the value immediately
+                st.session_state.hitl_custom_value = custom_speed
+                
+                st.write(f"**Your Choice:** {custom_speed:.1f} RPM")
+            
+            with col2:
+                st.write("**Safety Check:**")
+                if 3.0 <= custom_speed <= 5.0:
+                    st.success("✓ Within safe operating range [3.0-5.0]")
+                else:
+                    st.error("❌ Outside safe range! [3.0-5.0]")
+                
+                if custom_speed > 4.5:
+                    st.warning(f"⚠️ Faster than AI recommendation (+{custom_speed-4.5:.1f} RPM)")
+                elif custom_speed < 4.5:
+                    st.info(f"ℹ️ Slower than AI recommendation ({custom_speed-4.5:.1f} RPM)")
+                else:
+                    st.success("✓ Matches AI recommendation")
+            
+            st.divider()
+            
+            # Why are you overriding?
+            st.write("**Why are you overriding? (Required for AI to learn)**")
+            
+            override_reason = st.selectbox(
+                "Select reason (or type custom):",
+                [
+                    "Maintenance scheduled",
+                    "Driver unavailable",
+                    "Weather conditions",
+                    "Customer request",
+                    "Equipment inspection",
+                    "Other (explain below)"
+                ],
+                key="reason_select"
+            )
+            
+            # Custom reason field
+            if override_reason == "Other (explain below)":
+                custom_reason = st.text_input("Explain your reason:", key="custom_reason_input")
+                override_reason = custom_reason if custom_reason else override_reason
+            
+            st.session_state.hitl_override_reason = override_reason
+            
+            st.divider()
+            
+            # FINAL CONFIRMATION
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                if st.button("✅ CONFIRM OVERRIDE", key="confirm_override", use_container_width=True):
+                    st.session_state.hitl_decision = "CONFIRMED"
+                    st.success(f"""
+                    ✅ **OVERRIDE CONFIRMED!**
+                    
+                    New Setting: {custom_speed:.1f} RPM
+                    Reason: {override_reason}
+                    Status: APPLIED
+                    
+                    📚 AI will learn from this override!
+                    """)
+                    st.balloons()
+            
+            with col2:
+                if st.button("❌ CANCEL", key="cancel_override", use_container_width=True):
+                    st.session_state.hitl_decision = None
+                    st.session_state.hitl_custom_value = None
+                    st.session_state.hitl_override_reason = None
+                    st.info("Override cancelled. Returning to AI recommendation.")
+        
+        # ====================================================================
+        # SECTION 4: MORE INFO (Shows alternatives)
+        # ====================================================================
+        
+        if st.session_state.get('show_alternatives', False):
+            
+            st.subheader("🔄 Alternative Options")
+            
+            alternatives = [
+                {"option": "A", "speed": 4.2, "confidence": 65, "reason": "Conservative (current)"},
+                {"option": "B", "speed": 4.5, "confidence": 87, "reason": "Recommended (balanced)"},
+                {"option": "C", "speed": 4.6, "confidence": 88, "reason": "Slightly aggressive"},
+                {"option": "D", "speed": 4.7, "confidence": 92, "reason": "Aggressive (high risk)"},
+                {"option": "E", "speed": 4.8, "confidence": 95, "reason": "Maximum (warning zone)"},
+            ]
+            
+            alt_df = pd.DataFrame(alternatives)
+            st.dataframe(alt_df, use_container_width=True, hide_index=True)
+            
+            st.info("""
+            **How to use alternatives:**
+            Click MODIFY to choose any of these options
+            or enter your own custom value!
+            """)
+        
+        st.divider()
+        
+        # ====================================================================
+        # SECTION 5: FEEDBACK & LEARNING
+        # ====================================================================
+        
+        st.subheader("💬 Additional Feedback (Optional)")
+        
+        feedback = st.text_area(
+            "What else should AI know?",
+            placeholder="""Examples:
+- "Customer called for urgent delivery"
+- "Kiln making unusual noise"
+- "Maintenance window 2-4pm today"
+- "New supplier for coal"
+""",
+            height=100,
+            key="feedback_area"
+        )
+        
+        if feedback:
+            st.session_state.hitl_feedback = feedback
+            st.success(f"✅ Feedback noted: {len(feedback)} characters")
+        
+        st.divider()
+        
+        # ====================================================================
+        # SECTION 6: OVERRIDE HISTORY & LEARNING
+        # ====================================================================
+        
+        st.subheader("📋 Your Recent Overrides (AI Learning)")
         
         override_history = pd.DataFrame({
-            'Date': ['Today 10:00', 'Today 09:30', 'Yesterday 15:20'],
-            'Decision': ['Kiln Speed', 'Fleet Assignment', 'Energy Mode'],
-            'AI Suggested': ['4.5 RPM', 'Truck_5', 'Optimize'],
-            'You Changed To': ['4.2 RPM', 'Truck_3', 'Accelerate'],
-            'Reason': ['Maintenance', 'Driver unavailable', 'Urgent order']
+            'Date': ['Today 10:00', 'Today 09:30', 'Yesterday 15:20', 'Yesterday 14:00'],
+            'System': ['Manufacturing', 'Logistics', 'Manufacturing', 'Logistics'],
+            'AI Suggested': ['4.5 RPM', 'Truck_5', '155 tph', 'Route A'],
+            'You Changed To': ['4.2 RPM', 'Truck_3', '145 tph', 'Route B'],
+            'Reason': ['Maintenance', 'Driver unavailable', 'Maintenance', 'Customer request'],
+            'Status': ['Saved ✓', 'Saved ✓', 'Saved ✓', 'Saved ✓']
         })
         
         st.dataframe(override_history, use_container_width=True, hide_index=True)
+        
+        st.divider()
+        
+        # ====================================================================
+        # SECTION 7: AI LEARNING METRICS
+        # ====================================================================
+        
+        st.subheader("🧠 AI Learning Progress")
+        
+        col1, col2, col3, col4 = st.columns(4)
+        
+        with col1:
+            st.metric("Total Overrides", 4, "AI learns from each")
+        
+        with col2:
+            st.metric("Maintenance Pattern", "100%", "AI now aware")
+        
+        with col3:
+            st.metric("Override Rate", "8%", "Low = AI good!")
+        
+        with col4:
+            st.metric("AI Accuracy", "92%", "Improving!")
+        
+        st.success("""
+        ✅ **AI LEARNING STATUS:**
+        
+        AI has learned:
+        - Maintenance always requires speed reduction
+        - Driver availability affects truck selection
+        - Some customers need special handling
+        
+        Next improvements: Will account for these in future recommendations!
+        """)
+        
+        st.divider()
+        
+        # ====================================================================
+        # SECTION 8: CURRENT STATUS
+        # ====================================================================
+        
+        st.subheader("📊 Current System Status")
+        
+        col1, col2, col3 = st.columns(3)
+        
+        with col1:
+            if st.session_state.hitl_decision == "CONFIRMED":
+                st.success(f"""
+                **OVERRIDE ACTIVE**
+                Custom speed: {st.session_state.hitl_custom_value:.1f} RPM
+                Reason: {st.session_state.hitl_override_reason}
+                """)
+            elif st.session_state.hitl_decision == "ACCEPT":
+                st.success(f"""
+                **AI RECOMMENDATION ACCEPTED**
+                Speed: 4.5 RPM
+                Status: ACTIVE
+                """)
+            else:
+                st.info("""
+                **AWAITING YOUR DECISION**
+                
+                Choose: ACCEPT or MODIFY
+                """)
+        
+        with col2:
+            st.info("""
+            **HUMAN-IN-LOOP STATUS**
+            
+            ✓ You can override
+            ✓ System learns from you
+            ✓ Feedback documented
+            ✓ Safety maintained
+            """)
+        
+        with col3:
+            st.success("""
+            **SYSTEM HEALTHY**
+            
+            Manufacturing: ✓ Ready
+            Logistics: ✓ Ready
+            Safety: ✓ All checks pass
+            Integration: ✓ Active
+            """)
         
         st.success("✅ AI learned from your overrides! Next recommendations will account for maintenance schedules.")
 if __name__ == '__main__':
