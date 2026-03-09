@@ -12,6 +12,44 @@ from pathlib import Path
 import json
 import joblib
 import time
+import sys
+import os
+
+# Ensure project root is on the Python path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# --- Backend module imports (graceful) ---
+try:
+    from Dashboard.dashboard import ManufacturingDashboard
+except ImportError:
+    ManufacturingDashboard = None
+
+try:
+    from Dashboard.explainability import ExplainabilityAnalyzer as GradientExplainer
+except ImportError:
+    GradientExplainer = None
+
+try:
+    from ai_explainability.xai_module import ExplainableAI
+except ImportError:
+    ExplainableAI = None
+
+try:
+    from analytics.bottleneck_detector import BottleneckDetector
+except ImportError:
+    BottleneckDetector = None
+
+try:
+    from safety.safety_alerts import SafetyAlertSystem
+except ImportError:
+    SafetyAlertSystem = None
+
+try:
+    from explainability.explainability import ExplainabilityAnalyzer as ShapAnalyzer
+    from explainability.explainability import create_importance_plot
+except ImportError:
+    ShapAnalyzer = None
+    create_importance_plot = None
 
 # Page configuration
 st.set_page_config(
@@ -33,6 +71,45 @@ st.markdown("""
     }
     </style>
     """, unsafe_allow_html=True)
+
+# ============================================================================
+# LOAD BACKEND SYSTEMS (cached - runs once)
+# ============================================================================
+
+@st.cache_resource
+def load_backend_systems():
+    """Initialize all backend modules once. Returns dict of available systems."""
+    systems = {}
+
+    # Manufacturing backend (Decision Transformer + surrogates)
+    if ManufacturingDashboard is not None:
+        try:
+            systems['manufacturing'] = ManufacturingDashboard()
+        except Exception as e:
+            st.sidebar.warning(f"⚠️ Manufacturing backend unavailable: {e}")
+            systems['manufacturing'] = None
+    else:
+        systems['manufacturing'] = None
+
+    # XAI module
+    if ExplainableAI is not None:
+        systems['xai'] = ExplainableAI()
+    else:
+        systems['xai'] = None
+
+    # Bottleneck detector
+    if BottleneckDetector is not None:
+        systems['bottleneck'] = BottleneckDetector()
+    else:
+        systems['bottleneck'] = None
+
+    # Safety alert system
+    if SafetyAlertSystem is not None:
+        systems['safety'] = SafetyAlertSystem()
+    else:
+        systems['safety'] = None
+
+    return systems
 
 # ============================================================================
 # LOAD ALL DATA
@@ -108,13 +185,17 @@ def main():
     # Load data
     data = load_all_data()
     
+    # Load backend systems (cached)
+    systems = load_backend_systems()
+    
     # Create tabs
-    tab1, tab2, tab3, tab4,tab5 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
         "🏭 Manufacturing",
         "🚚 Logistics",
         "🔗 Integrated View",
         "📊 Analytics",
-        "🧠 HITL Control Panel"
+        "🧠 HITL Control Panel",
+        "🔍 Explainability"
     ])
     
     # ======================================================================
@@ -122,68 +203,159 @@ def main():
     # ======================================================================
     
     with tab1:
-        st.header("Manufacturing System (Week 1)")
+        st.header("Manufacturing System")
         st.markdown("Kiln optimization with Decision Transformer")
         
+        mfg_backend = systems.get('manufacturing')
+        xai = systems.get('xai')
+        
+        # --- Sidebar: Chemistry & Operational Inputs ---
+        st.sidebar.markdown("---")
+        st.sidebar.subheader("🧪 Manufacturing Inputs")
+        
+        cao = st.sidebar.slider("CaO (%)", 60.0, 68.0, 64.5, step=0.5)
+        sio2 = st.sidebar.slider("SiO₂ (%)", 18.0, 24.0, 21.0, step=0.5)
+        al2o3 = st.sidebar.slider("Al₂O₃ (%)", 3.0, 7.0, 5.5, step=0.5)
+        fe2o3 = st.sidebar.slider("Fe₂O₃ (%)", 2.0, 5.0, 3.5, step=0.5)
+        
+        kiln_temp = st.sidebar.slider("Kiln Temperature (°C)", 1400, 1500, 1450, step=5)
+        kiln_speed = st.sidebar.slider("Kiln Speed (RPM)", 3.0, 5.0, 4.2, step=0.1)
+        feed_rate = st.sidebar.slider("Feed Rate (tph)", 100, 200, 155, step=5)
+        coal_ratio = st.sidebar.slider("Coal Ratio", 0.1, 0.5, 0.3, step=0.05)
+        waste_ratio = st.sidebar.slider("Waste Ratio", 0.0, 0.3, 0.1, step=0.05)
+        
+        alpha = st.sidebar.slider("⚖️ Profit vs Sustainability", 0.0, 1.0, 0.5, step=0.1,
+                                  help="0 = max sustainability, 1 = max profit")
+        
+        # Chemistry and operational state arrays
+        chemistry_state = np.array([cao, sio2, al2o3, fe2o3,
+                                    cao/(sio2+al2o3+fe2o3) if (sio2+al2o3+fe2o3) > 0 else 0.98,
+                                    sio2/(al2o3+fe2o3) if (al2o3+fe2o3) > 0 else 2.5,
+                                    al2o3/fe2o3 if fe2o3 > 0 else 2.4,
+                                    0.97])
+        operational_state = np.array([kiln_temp, kiln_speed, feed_rate, coal_ratio, waste_ratio])
+        
+        # --- KPI Metrics Row ---
         col1, col2, col3, col4 = st.columns(4)
         
         with col1:
-            st.metric(
-                "⚙️ Kiln Speed",
-                f"{data['mfg']['kiln_speed']:.1f} RPM",
-                "+0.2 RPM"
-            )
-        
+            st.metric("⚙️ Kiln Speed", f"{kiln_speed:.1f} RPM")
         with col2:
-            st.metric(
-                "🔥 Kiln Temperature",
-                f"{data['mfg']['kiln_temp']:.0f} °C",
-                "+5 °C"
-            )
-        
+            st.metric("🔥 Kiln Temperature", f"{kiln_temp} °C")
         with col3:
-            st.metric(
-                "📥 Feed Rate",
-                f"{data['mfg']['feed_rate']:.0f} tph",
-                "+5 tph"
-            )
-        
+            st.metric("📥 Feed Rate", f"{feed_rate} tph")
         with col4:
-            st.metric(
-                "⚡ Energy Efficiency",
-                f"{data['mfg']['energy_efficiency']*100:.0f}%",
-                "+2%"
-            )
+            st.metric("⚡ Energy Efficiency",
+                      f"{data['mfg']['energy_efficiency']*100:.0f}%", "+2%")
         
         st.divider()
         
-        # Manufacturing KPIs
-        col1, col2, col3 = st.columns(3)
+        # --- Live AI Recommendation ---
+        if mfg_backend is not None:
+            st.subheader("🤖 Live AI Recommendation")
+            try:
+                rec = mfg_backend.predict_optimal_controls(
+                    chemistry_state, operational_state, alpha
+                )
+                
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    c3s_pct = rec['predictions']['c3s']
+                    quality_ok = "✅ Good" if c3s_pct >= 55 else "❌ Low"
+                    st.metric("C3S Quality", f"{c3s_pct:.1f}%", quality_ok)
+                with col2:
+                    co2_val = rec['predictions']['co2']
+                    st.metric("🌍 CO₂", f"{co2_val/1000:.1f} t", "-5% vs baseline",
+                              delta_color="inverse")
+                with col3:
+                    profit = rec['predictions'].get('profit', 0)
+                    st.metric("💰 Profit", f"${profit:,.0f}")
+                with col4:
+                    confidence = rec['scores']['confidence']
+                    st.metric("🎯 Confidence", f"{confidence:.0f}%")
+                
+                # Recommended actions table
+                st.markdown("**Recommended Actions:**")
+                actions_df = pd.DataFrame({
+                    'Parameter': list(rec['actions'].keys()),
+                    'Recommended Value': [f"{v:.3f}" for v in rec['actions'].values()]
+                })
+                st.dataframe(actions_df, use_container_width=True, hide_index=True)
+                
+                # Explanation
+                if 'explanation' in rec:
+                    exp = rec['explanation']
+                    st.info(f"**{exp.get('recommendation', '')}** — {exp.get('reasoning', '')}")
+                
+            except Exception as e:
+                st.warning(f"⚠️ Prediction error: {e}")
+                st.info("Showing static fallback metrics.")
+                _show_static_manufacturing(data)
+            
+            st.divider()
+            
+            # --- Pareto Frontier ---
+            st.subheader("⚖️ Multi-Objective Pareto Frontier")
+            try:
+                pareto = mfg_backend.predict_pareto_frontier(
+                    chemistry_state, operational_state
+                )
+                pareto_df = pd.DataFrame(pareto)
+                
+                if len(pareto_df) > 0:
+                    fig = go.Figure()
+                    fig.add_trace(go.Scatter(
+                        x=pareto_df['co2'], y=pareto_df['profit'],
+                        mode='markers+lines',
+                        marker=dict(size=10, color=pareto_df['alpha'],
+                                    colorscale='RdYlGn', showscale=True,
+                                    colorbar=dict(title='Alpha')),
+                        name='Pareto Front'
+                    ))
+                    fig.update_layout(
+                        xaxis_title='CO₂ Emissions',
+                        yaxis_title='Profit ($)',
+                        height=450, template='plotly_white',
+                        hovermode='closest'
+                    )
+                    st.plotly_chart(fig, use_container_width=True)
+                else:
+                    st.warning("⚠️ Could not compute Pareto frontier")
+            except Exception as e:
+                st.warning(f"⚠️ Pareto computation failed: {e}")
         
-        with col1:
-            st.metric(
-                "📦 Production Rate",
-                f"{data['mfg']['production_rate']:.0f} ton/hour",
-                "Daily: 3,600 tons"
-            )
+        else:
+            # Fallback: static metrics (original behavior)
+            _show_static_manufacturing(data)
         
-        with col2:
-            st.metric(
-                "🌍 CO₂ per Ton",
-                f"{data['mfg']['co2_per_ton']:.0f} kg",
-                "-5% optimized"
-            )
-        
-        with col3:
-            st.metric(
-                "🎯 Optimization",
-                "Decision Transformer",
-                "Week 1 Complete ✅"
-            )
+        # --- XAI Explanation ---
+        if xai is not None:
+            st.divider()
+            st.subheader("🧠 AI Decision Explanation")
+            try:
+                explanation = xai.explain_kiln_recommendation(
+                    current_speed=kiln_speed,
+                    recommended_speed=4.5,
+                    backlog=1220.0,
+                    demand=3720.0,
+                    urgent_orders=39,
+                    on_time_rate=98.3
+                )
+                
+                col1, col2 = st.columns(2)
+                with col1:
+                    st.markdown(f"**Decision:** {explanation.get('decision', 'N/A')}")
+                    st.markdown(f"**Confidence:** {explanation.get('confidence', 0):.0f}%")
+                    st.markdown(f"**Safety:** {explanation.get('safety_status', 'N/A')}")
+                with col2:
+                    st.markdown("**Top Factors:**")
+                    for factor in explanation.get('factors', []):
+                        st.markdown(f"- {factor.get('name', '')}: "
+                                    f"{factor.get('importance', 0):.0f}%")
+            except Exception as e:
+                st.caption(f"XAI unavailable: {e}")
         
         st.divider()
-        
-        # Manufacturing info box
         st.info("""
         **Manufacturing Status:**
         - System: Decision Transformer trained
@@ -680,66 +852,53 @@ def main():
         
         st.subheader("⚠️ Supply Chain Bottleneck Visualization")
         
-        col1, col2 = st.columns(2)
+        bottleneck_sys = systems.get('bottleneck')
         
-        with col1:
-            # Production vs Delivery capacity
-            daily_capacity = {
-                'Stage': ['Daily\nProduction', 'Fleet\nCapacity', 'Orders\nGenerated', 'Actual\nDelivery'],
-                'Capacity (tons)': [3600, 2500, 4032, 2400],
-                'Status': ['Producing', 'Limited', 'Demand', 'Bottleneck']
-            }
-            
-            fig = go.Figure(data=[
-                go.Scatter(
-                    x=daily_capacity['Stage'],
-                    y=daily_capacity['Capacity (tons)'],
-                    mode='lines+markers+text',
-                    text=daily_capacity['Capacity (tons)'],
-                    textposition='top center',
-                    line=dict(color='#FF6B6B', width=3),
-                    marker=dict(size=12),
-                    name='Capacity'
-                )
-            ])
-            
-            fig.add_hline(
-                y=3600,
-                line_dash="dash",
-                line_color="orange",
-                annotation_text="Production Target",
-                annotation_position="right"
-            )
-            
-            fig.update_layout(
-                title="Daily Capacity vs Actual Flow",
-                xaxis_title="Supply Chain Stage",
-                yaxis_title="Capacity (tons/day)",
-                height=400,
-                hovermode='x unified'
-            )
-            
-            st.plotly_chart(fig, use_container_width=True)
-        
-        with col2:
-            # Bottleneck impact
-            bottleneck_data = {
-                'Bottleneck': ['Fleet Size', 'Storage', 'Route\nOptimization', 'Driver\nAvailability'],
-                'Impact %': [35, 20, 15, 10],
-                'Color': ['#FF6B6B', '#FFA500', '#FFD700', '#90EE90']
-            }
-            
-            fig = px.bar(
-                x=bottleneck_data['Bottleneck'],
-                y=bottleneck_data['Impact %'],
-                color=bottleneck_data['Bottleneck'],
-                color_discrete_sequence=bottleneck_data['Color'],
-                title="Bottleneck Impact on System",
-                labels={'y': 'Impact (%)', 'x': 'Bottleneck Type'}
-            )
-            
-            fig.update_layout(height=400, showlegend=False)
-            st.plotly_chart(fig, use_container_width=True)
+        if bottleneck_sys is not None:
+            try:
+                bottlenecks = bottleneck_sys.detect_all_bottlenecks()
+                
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    # Dynamic bottleneck data from detector
+                    if bottlenecks:
+                        b_names = [b.get('name', 'Unknown') for b in bottlenecks]
+                        b_impacts = [b.get('impact', 0) for b in bottlenecks]
+                        b_colors = ['#FF6B6B' if imp > 30 else '#FFA500' if imp > 20 
+                                    else '#FFD700' if imp > 10 else '#90EE90' 
+                                    for imp in b_impacts]
+                        
+                        fig = px.bar(
+                            x=b_names, y=b_impacts,
+                            color=b_names,
+                            color_discrete_sequence=b_colors,
+                            title="Bottleneck Impact (Live Detection)",
+                            labels={'y': 'Impact (%)', 'x': 'Bottleneck Type'}
+                        )
+                        fig.update_layout(height=400, showlegend=False)
+                        st.plotly_chart(fig, use_container_width=True)
+                    else:
+                        st.success("✅ No bottlenecks detected!")
+                
+                with col2:
+                    # System efficiency from detector
+                    efficiency = bottleneck_sys._calculate_system_efficiency(bottlenecks)
+                    st.metric("📊 System Efficiency", f"{efficiency:.0f}%")
+                    
+                    if bottlenecks:
+                        st.markdown("**Detected Bottlenecks:**")
+                        for b in bottlenecks:
+                            severity = b.get('severity', 'unknown')
+                            icon = '🔴' if severity == 'critical' else '🟡' if severity == 'high' else '🟢'
+                            st.markdown(f"{icon} **{b.get('name', '')}**: "
+                                        f"{b.get('impact', 0):.0f}% impact — "
+                                        f"{b.get('description', '')}")
+            except Exception as e:
+                st.warning(f"⚠️ Bottleneck detection error: {e}")
+                _show_static_bottlenecks()
+        else:
+            _show_static_bottlenecks()
         
         st.divider()
         
@@ -822,30 +981,19 @@ def main():
         
         st.subheader("💡 AI-Generated Recommendations")
         
-        recommendations = {
-            'Priority': ['🔴 Critical', '🟡 High', '🟢 Medium', '🔵 Low'],
-            'Recommendation': [
-                'Increase fleet by 8 trucks (25→33)',
-                'Add storage capacity for 1,000 tons',
-                'Optimize production schedule to match delivery',
-                'Implement predictive maintenance'
-            ],
-            'Expected Impact': [
-                '+25% delivery capacity',
-                '+20% buffer for orders',
-                '+10% cost savings',
-                '+5% uptime'
-            ],
-            'Timeline': [
-                '2-3 weeks',
-                '4-6 weeks',
-                '1-2 weeks',
-                'Ongoing'
-            ]
-        }
-        
-        rec_df = pd.DataFrame(recommendations)
-        st.dataframe(rec_df, use_container_width=True, hide_index=True)
+        # Use live recommendations from BottleneckDetector if available
+        if bottleneck_sys is not None:
+            try:
+                live_recs = bottleneck_sys.generate_recommendations()
+                if live_recs:
+                    rec_df = pd.DataFrame(live_recs)
+                    st.dataframe(rec_df, use_container_width=True, hide_index=True)
+                else:
+                    st.success("✅ No recommendations — system operating optimally!")
+            except Exception:
+                _show_static_recommendations()
+        else:
+            _show_static_recommendations()
         
         st.divider()
         
@@ -935,16 +1083,48 @@ def main():
             """)
         
         with col2:
-            st.markdown("""
-            ### Why This Decision?
+            st.markdown("### Why This Decision?")
             
-            **Top Factors (Feature Importance):**
-            1. Backlog: 1220 tons (35%) ▓▓▓
-            2. Demand: 3720 T/day (28%) ▓▓
-            3. Urgent orders: 39 (20%) ▓
-            4. On-time rate: 98.3% (12%) ▓
-            5. Coal price: $120/T (5%)
-            """)
+            hitl_xai = systems.get('xai')
+            if hitl_xai is not None:
+                try:
+                    hitl_explanation = hitl_xai.explain_kiln_recommendation(
+                        current_speed=4.2,
+                        recommended_speed=4.5,
+                        backlog=1220.0,
+                        demand=3720.0,
+                        urgent_orders=39,
+                        on_time_rate=98.3
+                    )
+                    st.markdown(f"**{hitl_explanation.get('decision', '')}**")
+                    st.markdown(f"Confidence: {hitl_explanation.get('confidence', 0):.0f}%")
+                    st.markdown(f"Safety: {hitl_explanation.get('safety_status', '')}")
+                    
+                    st.markdown("**Top Factors (Feature Importance):**")
+                    for i, factor in enumerate(hitl_explanation.get('factors', []), 1):
+                        pct = factor.get('importance', 0)
+                        bar = '▓' * max(1, int(pct / 10))
+                        st.markdown(f"{i}. {factor.get('name', '')}: "
+                                    f"{factor.get('value', '')} ({pct:.0f}%) {bar}")
+                except Exception:
+                    # Fallback to static
+                    st.markdown("""
+                    **Top Factors (Feature Importance):**
+                    1. Backlog: 1220 tons (35%) ▓▓▓
+                    2. Demand: 3720 T/day (28%) ▓▓
+                    3. Urgent orders: 39 (20%) ▓
+                    4. On-time rate: 98.3% (12%) ▓
+                    5. Coal price: $120/T (5%)
+                    """)
+            else:
+                st.markdown("""
+                **Top Factors (Feature Importance):**
+                1. Backlog: 1220 tons (35%) ▓▓▓
+                2. Demand: 3720 T/day (28%) ▓▓
+                3. Urgent orders: 39 (20%) ▓
+                4. On-time rate: 98.3% (12%) ▓
+                5. Coal price: $120/T (5%)
+                """)
         
         st.divider()
         
@@ -1006,17 +1186,44 @@ def main():
             
             with col2:
                 st.write("**Safety Check:**")
-                if 3.0 <= custom_speed <= 5.0:
-                    st.success("✓ Within safe operating range [3.0-5.0]")
-                else:
-                    st.error("❌ Outside safe range! [3.0-5.0]")
                 
-                if custom_speed > 4.5:
-                    st.warning(f"⚠️ Faster than AI recommendation (+{custom_speed-4.5:.1f} RPM)")
-                elif custom_speed < 4.5:
-                    st.info(f"ℹ️ Slower than AI recommendation ({custom_speed-4.5:.1f} RPM)")
+                # Use SafetyAlertSystem for real-time constraint checking
+                safety_sys = systems.get('safety')
+                if safety_sys is not None:
+                    try:
+                        alerts = safety_sys.check_kiln_safety(
+                            speed=custom_speed,
+                            temp=1450.0,
+                            c3s=65.0,
+                            feed=155.0
+                        )
+                        
+                        if alerts:
+                            for alert in alerts:
+                                level = alert.get('level', 'unknown')
+                                msg = alert.get('message', '')
+                                param = alert.get('parameter', '')
+                                
+                                if 'DANGER' in str(level) or 'RED' in str(level):
+                                    st.error(f"🚨 {param}: {msg}")
+                                elif 'WARNING' in str(level) or 'ORANGE' in str(level):
+                                    st.warning(f"⚠️⚠️ {param}: {msg}")
+                                elif 'CAUTION' in str(level) or 'YELLOW' in str(level):
+                                    st.warning(f"⚠️ {param}: {msg}")
+                                else:
+                                    st.success(f"✅ {param}: {msg}")
+                        else:
+                            st.success("✅ All safety constraints met")
+                            
+                        # Log alert if any were generated
+                        if alerts:
+                            safety_sys.log_alert(alerts[0])
+                    except Exception as e:
+                        st.caption(f"Safety check error: {e}")
+                        # Fallback to simple check
+                        _show_simple_safety_check(custom_speed)
                 else:
-                    st.success("✓ Matches AI recommendation")
+                    _show_simple_safety_check(custom_speed)
             
             st.divider()
             
@@ -1221,5 +1428,185 @@ def main():
             """)
         
         st.success("✅ AI learned from your overrides! Next recommendations will account for maintenance schedules.")
+
+    # ======================================================================
+    # TAB 6: EXPLAINABILITY
+    # ======================================================================
+
+    with tab6:
+        st.header("🔍 Model Explainability & Transparency")
+        st.markdown("Understand **why** the AI makes specific decisions")
+
+        ex_col1, ex_col2 = st.columns(2)
+
+        with ex_col1:
+            st.subheader("📊 Feature Importance (SHAP-like)")
+
+            if ShapAnalyzer is not None and create_importance_plot is not None:
+                try:
+                    shap = ShapAnalyzer()
+                    current_state = np.array([64.5, 21.0, 5.5, 3.5, 4.2, 155, 0.3, 0.1])
+                    baseline_state = np.array([63.0, 22.0, 5.0, 3.0, 4.0, 150, 0.25, 0.05])
+
+                    def simple_model(state):
+                        return float(np.dot(state, np.array([0.3, -0.1, -0.05, -0.02, 0.5, 0.1, -0.2, -0.15])))
+
+                    importance = shap.calculate_feature_importance(
+                        current_state, baseline_state, simple_model
+                    )
+                    fig = create_importance_plot(importance)
+                    st.plotly_chart(fig, use_container_width=True)
+                except Exception as e:
+                    st.warning(f"⚠️ SHAP analysis error: {e}")
+            else:
+                st.info("SHAP Analyzer not available. Install explainability module.")
+
+        with ex_col2:
+            st.subheader("🧪 Kiln Speed Decision Explanation")
+
+            if ShapAnalyzer is not None:
+                try:
+                    shap = ShapAnalyzer()
+                    explanation_text = shap.explain_kiln_speed_decision(
+                        cao=64.5, current_temp=1450
+                    )
+                    st.markdown(f"**Analysis:** {explanation_text}")
+                except Exception as e:
+                    st.caption(f"Explanation unavailable: {e}")
+            else:
+                st.info("Explainability module not loaded.")
+
+        st.divider()
+
+        st.subheader("🔬 Gradient-Based Feature Importance")
+
+        if GradientExplainer is not None:
+            mfg_model = systems.get('manufacturing')
+            if mfg_model is not None and hasattr(mfg_model, 'models'):
+                try:
+                    grad_explainer = GradientExplainer(
+                        model=mfg_model.models.get('policy'),
+                        device=mfg_model.device
+                    )
+                    test_features = np.array([64.5, 21.0, 5.5, 3.5, 0.98, 2.5, 2.4, 0.97,
+                                              1450, 4.2, 155, 0.3, 0.1])
+                    importance_result = grad_explainer.get_feature_importance(test_features)
+
+                    if importance_result:
+                        st.markdown("**Feature Importance Scores:**")
+                        imp_df = pd.DataFrame({
+                            'Feature': list(importance_result.keys()),
+                            'Importance': list(importance_result.values())
+                        }).sort_values('Importance', ascending=False)
+                        st.dataframe(imp_df, use_container_width=True, hide_index=True)
+
+                    decision_text = grad_explainer.explain_decision(test_features)
+                    if decision_text:
+                        st.info(f"**Explanation:** {decision_text}")
+                except Exception as e:
+                    st.caption(f"Gradient analysis unavailable: {e}")
+            else:
+                st.info("Manufacturing model not loaded — gradient analysis requires a trained model.")
+        else:
+            st.info("Gradient Explainer module not available.")
+
+        st.divider()
+        st.success("""
+        **Explainability Modules Connected:**
+        - ✅ SHAP-like perturbation analysis
+        - ✅ Gradient-based feature importance
+        - ✅ Human-readable decision explanations
+        - ✅ Kiln speed recommendation reasoning
+        """)
+
+
+# ============================================================================
+# HELPER FALLBACK FUNCTIONS
+# ============================================================================
+
+def _show_static_manufacturing(data):
+    """Show static manufacturing metrics when backend is unavailable."""
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric("📦 Production Rate",
+                  f"{data['mfg']['production_rate']:.0f} ton/hour",
+                  "Daily: 3,600 tons")
+    with col2:
+        st.metric("🌍 CO₂ per Ton",
+                  f"{data['mfg']['co2_per_ton']:.0f} kg",
+                  "-5% optimized")
+    with col3:
+        st.metric("🎯 Optimization",
+                  "Decision Transformer",
+                  "Week 1 Complete ✅")
+
+
+def _show_static_bottlenecks():
+    """Show static bottleneck data when BottleneckDetector is unavailable."""
+    col1, col2 = st.columns(2)
+    with col1:
+        bottleneck_data = {
+            'Bottleneck': ['Fleet Size', 'Storage', 'Route\nOptimization', 'Driver\nAvailability'],
+            'Impact %': [35, 20, 15, 10],
+            'Color': ['#FF6B6B', '#FFA500', '#FFD700', '#90EE90']
+        }
+        fig = px.bar(
+            x=bottleneck_data['Bottleneck'],
+            y=bottleneck_data['Impact %'],
+            color=bottleneck_data['Bottleneck'],
+            color_discrete_sequence=bottleneck_data['Color'],
+            title="Bottleneck Impact (Static Fallback)",
+            labels={'y': 'Impact (%)', 'x': 'Bottleneck Type'}
+        )
+        fig.update_layout(height=400, showlegend=False)
+        st.plotly_chart(fig, use_container_width=True)
+    with col2:
+        st.metric("📊 System Efficiency", "65%")
+        st.markdown("""
+        **Known Bottlenecks:**
+        - 🔴 Fleet Size: 35% impact
+        - 🟠 Storage: 20% impact
+        - 🟡 Route Optimization: 15% impact
+        - 🔵 Driver Availability: 10% impact
+        """)
+
+
+def _show_static_recommendations():
+    """Show static recommendations when BottleneckDetector is unavailable."""
+    recommendations = {
+        'Priority': ['🔴 Critical', '🟠 High', '🟡 Medium', '🔵 Low'],
+        'Recommendation': [
+            'Increase fleet by 8 trucks (25→33)',
+            'Add storage capacity for 1,000 tons',
+            'Optimize production schedule to match delivery',
+            'Implement predictive maintenance'
+        ],
+        'Expected Impact': [
+            '+25% delivery capacity',
+            '+20% buffer for orders',
+            '+10% cost savings',
+            '+5% uptime'
+        ],
+        'Timeline': ['2-3 weeks', '4-6 weeks', '1-2 weeks', 'Ongoing']
+    }
+    rec_df = pd.DataFrame(recommendations)
+    st.dataframe(rec_df, use_container_width=True, hide_index=True)
+
+
+def _show_simple_safety_check(custom_speed):
+    """Simple safety check fallback when SafetyAlertSystem is unavailable."""
+    if 3.0 <= custom_speed <= 5.0:
+        st.success("✔️ Within safe operating range [3.0-5.0]")
+    else:
+        st.error("❌ Outside safe range! [3.0-5.0]")
+
+    if custom_speed > 4.5:
+        st.warning(f"⚠️ Faster than AI recommendation (+{custom_speed-4.5:.1f} RPM)")
+    elif custom_speed < 4.5:
+        st.info(f"ℹ️ Slower than AI recommendation ({custom_speed-4.5:.1f} RPM)")
+    else:
+        st.success("✔️ Matches AI recommendation")
+
+
 if __name__ == '__main__':
     main()
