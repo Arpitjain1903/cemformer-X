@@ -1,0 +1,14 @@
+name: cemformer
+description: >
+  CemFormer-X — A Transformer-Based Decision Foundation Model for
+  Low-Carbon Cement Production and Logistics. Optimizes OPC
+  manufacturing by balancing product quality, operational costs,
+  and CO2 emissions via surrogate models and decision transformers.
+version: "1.0.0"
+author: OPC Optimization Team
+tags:
+  - reinforcement-learning
+  - cement
+  - optimization
+  - decision-transformer
+  - supply-chain

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "cemformer"
+version = "1.0.0"
+description = "CemFormer-X — Transformer-Based Decision Model for Low-Carbon Cement Production"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "BSD-3-Clause" }
+authors = [
+    { name = "OPC Optimization Team" },
+]
+keywords = ["reinforcement-learning", "cement", "optimization", "decision-transformer"]
+
+dependencies = [
+    "openenv-core>=0.2.0",
+    "fastapi>=0.104.0",
+    "uvicorn>=0.24.0",
+    "pydantic>=2.0.0",
+    "torch>=2.0.0",
+    "xgboost>=1.7.0",
+    "numpy>=1.24.0",
+    "pandas>=2.0.0",
+    "joblib>=1.3.0",
+    "pyyaml>=6.0",
+    "stable-baselines3>=2.0.0",
+    "pyomo>=6.0.0",
+    "scikit-learn>=1.3.0",
+]
+
+[project.scripts]
+server = "cemformer.server.app:main"
+
+[project.optional-dependencies]
+dev = [
+    "streamlit>=1.28.0",
+    "plotly>=5.15.0",
+    "matplotlib>=3.7.0",
+    "pytest>=7.4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cemformer*", "server*", "models*", "baselines*", "analytics*", "training*", "evaluation*", "integration*", "explainability*", "ai_explainability*", "safety*", "adapters*", "data*"]
