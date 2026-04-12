@@ -54,6 +54,12 @@ The model optimizes for a Pareto Front, exploring trade-offs between:
 
 ## 🚀 Getting Started
 
+First, install the required dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
 To explore **CemFormer-X** locally, you can use the interactive Streamlit dashboards:
 
 ```bash
@@ -98,8 +104,8 @@ cemformer-x/
 ├── training/                  # Scripts for building trajectories and adding data
 │
 ├── constants.py               # Shared application constants
+├── requirements.txt           # Project dependencies
 ├── simple_figure.py           # Quick visualization tool
-├── test_enum.py               # Enums tests and checks
 ├── unified_dashboard.py       # Main entry point for the Streamlit web-app
 └── README.md                  # Project documentation (You are here!)
 ```
